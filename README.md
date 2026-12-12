@@ -22,7 +22,7 @@ Customers pay on a secure Cryptonly page and return to your store. You keep pric
 - **Signed webhooks** — payments capture automatically when paid
 - **Fiat pricing** — price products in your currency, crypto amounts calculated at checkout
 - **Sandbox mode** — test the full flow before going live
-- **0.5% per transaction** — no setup fee, no monthly fee
+- **0.5% per transaction** (1.3% for high-risk businesses) — no setup fee, no monthly fee
 
 ## Quick start
 
