@@ -1,62 +1,88 @@
 export type CryptonlyPaymentOptions = {
   /**
-   * Cryptonly API key (`x-tenant-api-key`). The key selects the account.
+   * Cryptonly API key. The key selects the account. It needs the scopes
+   * `invoices.create`, `invoices.list` and `invoices.cancel`.
    */
   apiKey: string
   /**
    * Webhook signing key (64-char hex) from that account's Security settings.
+   * Pass several while you rotate the key: a webhook signed with any of them
+   * is accepted.
    */
-  webhookSigningKey: string
+  webhookSigningKey: string | string[]
   /**
-   * When true, use Cryptonly sandbox merchant API.
+   * When true, use the Cryptonly sandbox: test networks, no real funds.
    * @default false
    */
   sandbox?: boolean
   /**
+   * Another Cryptonly API host, for testing. Takes precedence over `sandbox`.
+   */
+  apiBaseUrl?: string
+  /**
    * Public Medusa backend origin (no trailing slash), used to build the
-   * invoice `webhookUrl` as `{backendUrl}/hooks/payment/cryptonly_cryptonly`
-*/
+   * invoice webhook address as `{backendUrl}/hooks/payment/cryptonly_cryptonly`.
+   * The path assumes the provider `id` is `cryptonly`; with another id set
+   * `webhookUrl` instead.
+   */
   backendUrl?: string
   /**
    * Full webhook URL override. When set, takes precedence over `backendUrl`.
    */
   webhookUrl?: string
   /**
-   * Optional default return URL after cancel / expire on the hosted page
-   * ("Return to {store name}" CTA for `created` / `cancelled` / `expired`).
-   * Fallback only — prefer `data.returnUrl` on each payment session.
+   * Origin of your storefront, or several, e.g. `https://shop.example.com`.
+   * A return URL the storefront passes with a payment session is used only
+   * when it is on one of these origins, or on the origin of `returnUrl`,
+   * `successUrl` or `failedUrl`.
+   */
+  storefrontUrl?: string | string[]
+  /**
+   * Where the payment page sends the customer back to from a cancelled or
+   * expired invoice. Used unless the payment session carries its own
+   * `data.returnUrl`.
    */
   returnUrl?: string
   /**
-   * Optional default success URL after paid / overpaid.
-   * Fallback only — prefer `data.successUrl` on each payment session.
+   * Where the payment page sends the customer after a payment. Used unless
+   * the payment session carries its own `data.successUrl`.
    */
   successUrl?: string
   /**
-   * Optional default failed URL after failed / suspended / partially_paid.
-   * Fallback only — prefer `data.failedUrl` on each payment session.
+   * Where the payment page sends the customer when the payment failed or
+   * fell short. Used unless the payment session carries its own
+   * `data.failedUrl`.
    */
   failedUrl?: string
   /**
-   * Optional invoice expiry in minutes (Cryptonly API).
+   * How long an invoice can be paid, in minutes. Cryptonly's default is 24 hours.
    */
   expiresInMinutes?: number
 }
 
-/** Session `data` shape stored on the Medusa payment session. */
+/**
+ * Session `data` stored on the Medusa payment session. The storefront can
+ * read it, so it holds nothing private.
+ */
 export type CryptonlyPaymentSessionData = {
   session_id?: string
   invoiceId?: string
-  orderId?: string
-  paymentPageUrl?: string
+  /** The invoice's `reference`: the payment session id, with a suffix when the invoice was re-created. */
+  reference?: string
+  /** The hosted payment page. Send the customer here. */
+  paymentUrl?: string
   status?: string
-  amount?: number
+  /** What the customer owes, as a decimal string in `currency`. */
+  amount?: string
   currency?: string
-  accountId?: string
+  /** Value received toward the invoice so far, in `currency`. */
+  paid?: string
+  /** What is still missing, in `currency`. */
+  due?: string
+  expiresAt?: string
   returnUrl?: string
   successUrl?: string
   failedUrl?: string
-  [key: string]: unknown
 }
 
 export const CRYPTONLY_PROVIDER_IDENTIFIER = "cryptonly"
