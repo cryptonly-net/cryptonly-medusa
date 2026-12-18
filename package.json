@@ -1,7 +1,7 @@
 {
   "name": "@cryptonly/medusa-plugin-cryptonly",
-  "version": "1.0.1",
-  "description": "Official Cryptonly payment provider for Medusa v2.",
+  "version": "2.0.0",
+  "description": "Official Cryptonly payment provider for Medusa v2: accept crypto payments through a hosted payment page.",
   "author": "Cryptonly",
   "license": "MIT",
   "repository": {
@@ -31,6 +31,7 @@
     ".medusa/server",
     "assets",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "exports": {
@@ -44,26 +45,29 @@
     "./*": "./.medusa/server/src/*.js"
   },
   "scripts": {
-    "build": "medusa plugin:build",
+    "version:sync": "node scripts/sync-version.cjs",
+    "build": "npm run version:sync && medusa plugin:build",
     "dev": "medusa plugin:develop",
     "typecheck": "tsc --noEmit",
-    "test:utils": "ts-node --transpile-only scripts/utils.selftest.ts",
-    "test": "npm run typecheck && npm run test:utils",
+    "pretest": "npm run version:sync",
+    "test": "npm run typecheck && jest",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@cryptonly/sdk": "^1.8.0"
+    "@cryptonly/sdk": "^2.0.0"
   },
   "peerDependencies": {
-    "@medusajs/framework": ">=2.8.0 <3.0.0"
+    "@medusajs/framework": ">=2.18.0 <3.0.0"
   },
   "devDependencies": {
-    "@medusajs/cli": "2.18.0",
-    "@medusajs/framework": "2.18.0",
-    "@medusajs/medusa": "2.18.0",
+    "@medusajs/cli": "2.25.0",
+    "@medusajs/framework": "2.25.0",
+    "@medusajs/medusa": "2.25.0",
     "@swc/core": "^1.7.28",
-    "@types/node": "^20.12.11",
-    "ts-node": "^10.9.2",
+    "@swc/jest": "^0.2.36",
+    "@types/jest": "^29.5.13",
+    "@types/node": "^22.10.0",
+    "jest": "^29.7.0",
     "typescript": "^5.6.2"
   }
 }

@@ -42,11 +42,12 @@ Extend `AbstractPaymentProvider` from `@medusajs/framework/utils`.
 
 | Method | Role for Cryptonly |
 |--------|--------------------|
-| `initiatePayment` | Create Cryptonly invoice; return `paymentPageUrl` in session `data` |
+| `initiatePayment` | Create Cryptonly invoice; return `paymentUrl` in session `data` |
 | `authorizePayment` | Async crypto: return `pending` / `pending_authorization` until settled; then `captured` |
 | `getPaymentStatus` | Poll invoice status via SDK |
 | `capturePayment` | No-op confirm (on-chain settle is the capture) |
-| `cancelPayment` / `deletePayment` | Cancel invoice when possible |
+| `cancelPayment` | Cancel invoice when possible |
+| `deletePayment` | Cancel invoice; refuse with `payment_session_already_paid` while it is being paid |
 | `refundPayment` | Not supported |
 | `updatePayment` | Recreate invoice if amount/currency changed |
 | `retrievePayment` | Refresh invoice snapshot into `data` |
@@ -58,7 +59,7 @@ For hosted / delayed methods, return status `pending` or `pending_authorization`
 
 ### Session id
 
-Medusa payment webhooks require `data.session_id` (the Medusa payment session id). Store it on the third-party object at `initiatePayment` (Cryptonly: `customPayload` JSON + prefer stable `orderId`).
+Medusa payment webhooks require `data.session_id` (the Medusa payment session id). Store it on the third-party object at `initiatePayment` (Cryptonly: `metadata.session_id`; the invoice `reference` is the session id too, with a suffix when the invoice is re-created).
 
 ### Webhook payload shape
 
@@ -75,3 +76,7 @@ Return e.g. `{ action: "captured", data: { session_id, amount: BigNumber } }` or
 ## Official dependency precedent
 
 `@medusajs/payment-stripe` declares `"stripe"` under **`dependencies`**. Third-party SDKs in payment providers are allowed.
+
+## Tests
+
+`npm test` type-checks and runs the Jest specs in `unit-tests/`. They drive the provider class against a stubbed `fetch` and webhooks signed with a test key. The folder is outside `src/` and named `unit-tests` because `medusa plugin:build` skips that name, so no spec reaches the published package.

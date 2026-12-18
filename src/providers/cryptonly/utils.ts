@@ -1,52 +1,19 @@
-import type { BigNumberInput } from "@medusajs/framework/types"
-import {
-  InvoiceStatus,
-  type Invoice,
-  type InvoiceStatus as InvoiceStatusType,
-} from "@cryptonly/sdk"
-import type { PaymentSessionStatus } from "@medusajs/framework/types"
+import { InvoiceStatus, type Invoice } from "@cryptonly/sdk"
+import type {
+  BigNumberInput,
+  PaymentSessionStatus,
+} from "@medusajs/framework/types"
+import { defaultCurrencies, MathBN } from "@medusajs/framework/utils"
+import type {
+  CryptonlyPaymentOptions,
+  CryptonlyPaymentSessionData,
+} from "./types"
 
-/**
- * Convert Medusa amount (major units) to a finite number for Cryptonly invoices.
- */
-export function toMajorAmount(amount: BigNumberInput | number | string): number {
-  if (typeof amount === "number") {
-    if (!Number.isFinite(amount)) {
-      throw new Error(`Invalid payment amount: ${amount}`)
-    }
-    return amount
-  }
+/** Cryptonly refuses a longer return URL. */
+const MAX_RETURN_URL_LENGTH = 512
 
-  if (typeof amount === "string") {
-    const n = Number(amount)
-    if (!Number.isFinite(n)) {
-      throw new Error(`Invalid payment amount: ${amount}`)
-    }
-    return n
-  }
-
-  if (amount && typeof amount === "object") {
-    const record = amount as Record<string, unknown>
-    const candidate =
-      record.numeric !== undefined
-        ? record.numeric
-        : record.value !== undefined
-          ? record.value
-          : typeof (amount as { toString?: () => string }).toString === "function"
-            ? (amount as { toString: () => string }).toString()
-            : undefined
-
-    if (candidate !== undefined) {
-      const n = typeof candidate === "number" ? candidate : Number(candidate)
-      if (!Number.isFinite(n)) {
-        throw new Error(`Invalid payment amount: ${String(candidate)}`)
-      }
-      return n
-    }
-  }
-
-  throw new Error(`Unsupported payment amount type: ${typeof amount}`)
-}
+/** Decimals of a currency Medusa does not list. */
+const DEFAULT_CURRENCY_DECIMALS = 2
 
 export function normalizeCurrencyCode(code: string | undefined): string {
   const currency = (code || "").trim().toUpperCase()
@@ -58,27 +25,44 @@ export function normalizeCurrencyCode(code: string | undefined): string {
   return currency
 }
 
-export function parseSessionIdFromCustomPayload(
-  customPayload: string | undefined | null
-): string | undefined {
-  if (!customPayload) {
-    return undefined
-  }
+/**
+ * A Medusa amount (major units) as the decimal string a Cryptonly invoice
+ * takes, rounded to the decimals of the currency. Cart totals can carry more
+ * decimals than the currency has; Medusa rounds them the same way when it
+ * compares amounts.
+ */
+export function toInvoiceAmount(
+  amount: BigNumberInput,
+  currency: string
+): string {
+  const decimals =
+    (defaultCurrencies as Record<string, { decimal_digits?: number }>)[currency]
+      ?.decimal_digits ?? DEFAULT_CURRENCY_DECIMALS
+
+  let value: ReturnType<typeof MathBN.convert>
   try {
-    const parsed = JSON.parse(customPayload) as { session_id?: unknown }
-    return typeof parsed.session_id === "string" ? parsed.session_id : undefined
+    value = MathBN.convert(amount, decimals)
   } catch {
-    return undefined
+    throw new Error(`Invalid payment amount: ${String(amount)}`)
   }
+  if (!value.isFinite() || value.lte(0)) {
+    throw new Error(`Invalid payment amount: ${String(amount)}`)
+  }
+  return value.toFixed(decimals)
 }
 
-export function buildCustomPayload(sessionId: string): string {
-  return JSON.stringify({ session_id: sessionId })
+/** Whether two amounts are the same number, whatever their type or trailing zeros. */
+export function sameAmount(a: BigNumberInput, b: BigNumberInput): boolean {
+  try {
+    return MathBN.eq(a, b)
+  } catch {
+    return false
+  }
 }
 
 /**
- * Cryptonly rejects non-public webhook URLs. Mirror WooCommerce rules:
- * HTTPS only, hostname with a public TLD, no localhost / loopback / raw IPs.
+ * Cryptonly rejects non-public webhook URLs: HTTPS only, hostname with a
+ * public TLD, no localhost / loopback / raw IPs.
  */
 export function isPublicHttpsWebhookUrl(url: string): boolean {
   const trimmed = (url || "").trim()
@@ -115,14 +99,94 @@ export function isPublicHttpsWebhookUrl(url: string): boolean {
   return true
 }
 
+function httpUrl(value: unknown): URL | undefined {
+  if (typeof value !== "string" || !value.trim()) {
+    return undefined
+  }
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === "https:" || url.protocol === "http:"
+      ? url
+      : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Whether the value is an absolute http(s) URL. */
+export function isHttpUrl(value: unknown): boolean {
+  return httpUrl(value) !== undefined
+}
+
+/** The signing keys of the `webhookSigningKey` option, one or several. */
+export function signingKeysOf(
+  option: CryptonlyPaymentOptions["webhookSigningKey"] | undefined
+): string[] {
+  const keys = Array.isArray(option) ? option : [option]
+  return keys
+    .filter((key): key is string => typeof key === "string")
+    .map((key) => key.trim())
+    .filter(Boolean)
+}
+
+/**
+ * Origins the customer may be sent back to: `storefrontUrl` and the origins
+ * of the configured return URLs.
+ */
+export function allowedReturnOrigins(
+  options: Pick<
+    CryptonlyPaymentOptions,
+    "storefrontUrl" | "returnUrl" | "successUrl" | "failedUrl"
+  >
+): Set<string> {
+  const storefront = Array.isArray(options.storefrontUrl)
+    ? options.storefrontUrl
+    : [options.storefrontUrl]
+  const origins = new Set<string>()
+  for (const value of [
+    ...storefront,
+    options.returnUrl,
+    options.successUrl,
+    options.failedUrl,
+  ]) {
+    const url = httpUrl(value)
+    if (url) {
+      origins.add(url.origin)
+    }
+  }
+  return origins
+}
+
+/**
+ * The return URL for an invoice: the one the storefront passed with the
+ * session when it is on an allowed origin, otherwise the configured default.
+ * The storefront's value comes from the shopper's browser, so an address on
+ * any other origin is refused; `refused` tells the caller to log it.
+ */
+export function pickReturnUrl(
+  fromSession: unknown,
+  configured: string | undefined,
+  origins: Set<string>
+): { url: string | undefined; refused: boolean } {
+  if (typeof fromSession !== "string" || !fromSession.trim()) {
+    return { url: configured, refused: false }
+  }
+  const url = httpUrl(fromSession)
+  if (
+    url &&
+    origins.has(url.origin) &&
+    fromSession.trim().length <= MAX_RETURN_URL_LENGTH
+  ) {
+    return { url: fromSession.trim(), refused: false }
+  }
+  return { url: configured, refused: true }
+}
+
 export function mapInvoiceToSessionStatus(
-  status: InvoiceStatusType
+  status: InvoiceStatus
 ): PaymentSessionStatus {
   // Only fully paid / overpaid complete the Medusa payment.
-  if (
-    status === InvoiceStatus.PAID ||
-    status === InvoiceStatus.OVERPAID
-  ) {
+  if (status === InvoiceStatus.PAID || status === InvoiceStatus.OVERPAID) {
     return "captured"
   }
 
@@ -141,32 +205,47 @@ export function mapInvoiceToSessionStatus(
   }
 }
 
-export function invoiceSnapshot(invoice: Invoice): Record<string, unknown> {
-  const snapshot: Record<string, unknown> = {
+/**
+ * Whether money is on its way to the invoice or has arrived in full. Such an
+ * invoice cannot be cancelled, and its payment session must not be replaced:
+ * the customer would pay and the store would not know the session.
+ */
+export function isInvoicePaidOrPaying(status: InvoiceStatus): boolean {
+  return (
+    status === InvoiceStatus.PROCESSING ||
+    status === InvoiceStatus.SUSPENDED ||
+    status === InvoiceStatus.PAID ||
+    status === InvoiceStatus.OVERPAID
+  )
+}
+
+/** What the payment session stores about its invoice. */
+export function sessionDataOf(
+  invoice: Invoice,
+  sessionId: string | undefined
+): CryptonlyPaymentSessionData {
+  const data: CryptonlyPaymentSessionData = {
+    session_id: sessionId,
     invoiceId: invoice.id,
-    orderId: invoice.orderId,
-    paymentPageUrl: invoice.paymentPageUrl,
+    reference: invoice.reference ?? undefined,
+    paymentUrl: invoice.urls.payment,
     status: invoice.status,
     amount: invoice.amount,
-    currency: invoice.fiatCurrencyCode,
-    accountId: invoice.accountId,
-    cryptoCurrencyCode: invoice.cryptoCurrencyCode,
-    cryptoAmountExpected: invoice.cryptoAmountExpected,
-    cryptoAmountReceived: invoice.cryptoAmountReceived,
-    txHash: invoice.txHash,
+    currency: invoice.currency,
+    paid: invoice.paid,
+    due: invoice.due,
     expiresAt: invoice.expiresAt,
-    paidAt: invoice.paidAt,
   }
 
-  if (invoice.returnUrl) {
-    snapshot.returnUrl = invoice.returnUrl
+  if (invoice.urls.return) {
+    data.returnUrl = invoice.urls.return
   }
-  if (invoice.successUrl) {
-    snapshot.successUrl = invoice.successUrl
+  if (invoice.urls.success) {
+    data.successUrl = invoice.urls.success
   }
-  if (invoice.failedUrl) {
-    snapshot.failedUrl = invoice.failedUrl
+  if (invoice.urls.failure) {
+    data.failedUrl = invoice.urls.failure
   }
 
-  return snapshot
+  return data
 }
