@@ -124,6 +124,7 @@ export function makeInvoice(overrides: Partial<Invoice> = {}): Invoice {
     paid: "0.00",
     due: "49.90",
     overpaid: "0.00",
+    underpaymentTolerance: "0.001",
     commissionPaidBy: "merchant",
     description: null,
     items: [],
