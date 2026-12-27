@@ -25,6 +25,7 @@ const fixtures = readdirSync(DIR)
 const EXPECTED = {
   paid: { action: PaymentActions.SUCCESSFUL, session: "captured" },
   overpaid: { action: PaymentActions.SUCCESSFUL, session: "captured" },
+  partially_paid_waiting: { action: PaymentActions.PENDING, session: "pending" },
   partially_paid: { action: PaymentActions.FAILED, session: "error" },
   failed: { action: PaymentActions.FAILED, session: "error" },
   expired: { action: PaymentActions.FAILED, session: "error" },
@@ -50,9 +51,11 @@ describe("webhooks as Cryptonly sends them", () => {
       "overpaid-merchant-pays-usdt_trc20",
       "paid-customer-pays-trx",
       "paid-customer-pays-usdt_trc20",
+      "paid-in-two-payments",
       "paid-merchant-pays-trx",
       "paid-merchant-pays-usdt_trc20",
       "partially_paid",
+      "partially_paid_waiting",
     ])
   })
 

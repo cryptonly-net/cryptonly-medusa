@@ -23,7 +23,7 @@ Customers pay on a secure Cryptonly page and return to your store. You keep pric
 - **One order per payment** — an invoice that is being paid keeps its payment session, so a paid order is never lost to a second checkout attempt
 - **Fiat pricing** — price products in your currency, crypto amounts calculated at checkout
 - **Sandbox mode** — test the full flow before going live
-- **0.5% per transaction** (1.3% for high-risk businesses) — no setup fee, no monthly fee
+- **0.5% per transaction** — no setup fee, no monthly fee
 
 ## Quick start
 
@@ -79,8 +79,9 @@ Key scopes required: `invoices.create`, `invoices.list`, and `invoices.cancel`. 
 
 ## Good to know
 
-- An order is placed when the invoice is paid in full or overpaid. An underpaid, expired or failed invoice places no order; the customer starts the payment again and gets a new invoice.
-- While an invoice is being paid, Medusa refuses to replace its payment session (`payment_session_already_paid`, Medusa 2.24+). Send the customer to your order confirmation page instead of starting another payment.
+- An order is placed when the invoice is paid in full or overpaid. An expired or failed invoice places no order; the customer starts the payment again and gets a new invoice.
+- A customer who sent less than the invoice amount can pay the rest on the same payment page until the invoice expires. The payment session stays pending meanwhile, and the order is placed once the rest arrives. If it never does, the invoice ends `partially_paid` and places no order; the amount that arrived stays on your Cryptonly balance.
+- While an invoice is being paid, Medusa refuses to replace its payment session (`payment_session_already_paid`, Medusa 2.24+). Send the customer to your order confirmation page instead of starting another payment. When the message says the invoice is partly paid, send them to `payment_session.data.paymentUrl` to pay the rest.
 - Refunds are made from your Cryptonly account, not from Medusa Admin.
 - Run Medusa with the Redis event bus in production. Medusa acknowledges a webhook before it is processed, so with the in-memory event bus a restart can lose one.
 

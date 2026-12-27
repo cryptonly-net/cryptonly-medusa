@@ -30,6 +30,9 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
+/** An expiry the clock has not reached, whenever the tests run. */
+const tomorrow = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+
 async function rejection(promise: Promise<unknown>): Promise<MedusaError> {
   try {
     await promise
@@ -241,7 +244,9 @@ describe("initiatePayment", () => {
     })
 
     it("uses the invoice again while it can be paid for the same amount", async () => {
-      const { requests } = stubFetch(taken, { data: makeInvoice() })
+      const { requests } = stubFetch(taken, {
+        data: makeInvoice({ expiresAt: tomorrow() }),
+      })
       const out = await makeProvider().provider.initiatePayment(sessionInput())
 
       expect(requests.map((r) => `${r.method} ${r.path}`)).toEqual([
@@ -251,9 +256,32 @@ describe("initiatePayment", () => {
       expect(out.id).toBe(INVOICE_ID)
     })
 
+    it("uses a partly paid invoice again, so the customer pays the rest of it", async () => {
+      const { requests } = stubFetch(taken, {
+        data: makeInvoice({
+          status: "partially_paid_waiting",
+          paid: "20.00",
+          due: "29.90",
+          expiresAt: tomorrow(),
+        }),
+      })
+      const out = await makeProvider().provider.initiatePayment(sessionInput())
+
+      expect(requests).toHaveLength(2)
+      expect(out.id).toBe(INVOICE_ID)
+      expect(out.status).toBe("pending")
+      expect(out.data).toMatchObject({
+        status: "partially_paid_waiting",
+        paid: "20.00",
+        due: "29.90",
+      })
+    })
+
     it.each([
       ["was cancelled", { status: "cancelled" as const }],
       ["expired", { status: "expired" as const }],
+      ["is past its expiry", { expiresAt: "2026-01-01T00:00:00.000Z" }],
+      ["ended partly paid", { status: "partially_paid" as const }],
       ["is for another amount", { amount: "10.00" }],
       ["is in another currency", { currency: "USD" }],
       ["belongs to another session", { metadata: { session_id: "payses_other" } }],
@@ -352,6 +380,7 @@ describe.each([
   it.each([
     ["created", "pending"],
     ["processing", "pending"],
+    ["partially_paid_waiting", "pending"],
     ["paid", "captured"],
     ["overpaid", "captured"],
     ["partially_paid", "error"],
@@ -469,6 +498,19 @@ describe("deletePayment", () => {
     expect(out.data).toMatchObject({ status: "cancelled" })
   })
 
+  it("keeps a session whose invoice is partly paid, and says the rest is awaited", async () => {
+    stubFetch(apiError(409, "invoice.cannotCancel"), {
+      data: makeInvoice({ status: "partially_paid_waiting", paid: "20.00", due: "29.90" }),
+    })
+    const error = await rejection(
+      makeProvider().provider.deletePayment({ data: stored() })
+    )
+    expect(error.code).toBe("payment_session_already_paid")
+    // A storefront tells the two refusals apart by the message.
+    expect(error.message).toMatch(/partly paid and waits for the rest/)
+    expect(error.message).toMatch(/payment session can't be replaced/)
+  })
+
   it.each(["processing", "suspended", "paid", "overpaid"] as const)(
     "keeps a session whose invoice is %s",
     async (status) => {
@@ -483,6 +525,7 @@ describe("deletePayment", () => {
       // Medusa 2.24+ stops the replacement on this code.
       expect(error.code).toBe("payment_session_already_paid")
       expect(error.code).toBe(MedusaError.Codes.PAYMENT_SESSION_ALREADY_PAID)
+      expect(error.message).toMatch(/is being paid or is paid/)
     }
   )
 
@@ -598,6 +641,22 @@ describe("updatePayment", () => {
       })
     )
     expect(error.code).toBe("payment_session_already_paid")
+    expect(requests.some((r) => r.path === "/v2/invoices")).toBe(false)
+  })
+
+  it("refuses a new amount when part of the invoice is paid", async () => {
+    const { requests } = stubFetch(apiError(409, "invoice.cannotCancel"), {
+      data: makeInvoice({ status: "partially_paid_waiting", paid: "20.00", due: "29.90" }),
+    })
+    const error = await rejection(
+      makeProvider().provider.updatePayment({
+        amount: 60,
+        currency_code: "eur",
+        data: stored(),
+      })
+    )
+    expect(error.code).toBe("payment_session_already_paid")
+    expect(error.message).toMatch(/partly paid and waits for the rest/)
     expect(requests.some((r) => r.path === "/v2/invoices")).toBe(false)
   })
 

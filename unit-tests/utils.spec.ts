@@ -151,6 +151,7 @@ describe("invoice status", () => {
   it.each([
     ["created", "pending"],
     ["processing", "pending"],
+    ["partially_paid_waiting", "pending"],
     ["paid", "captured"],
     ["overpaid", "captured"],
     ["partially_paid", "error"],
@@ -169,6 +170,7 @@ describe("invoice status", () => {
     ["suspended", true],
     ["paid", true],
     ["overpaid", true],
+    ["partially_paid_waiting", true],
     ["partially_paid", false],
     ["expired", false],
     ["failed", false],

@@ -200,20 +200,24 @@ export function mapInvoiceToSessionStatus(
       return "error"
     case InvoiceStatus.PROCESSING:
     case InvoiceStatus.CREATED:
+    // Part arrived and the customer can still pay the rest on the same page.
+    case InvoiceStatus.PARTIALLY_PAID_WAITING:
     default:
       return "pending"
   }
 }
 
 /**
- * Whether money is on its way to the invoice or has arrived in full. Such an
- * invoice cannot be cancelled, and its payment session must not be replaced:
- * the customer would pay and the store would not know the session.
+ * Whether money is on its way to the invoice or has arrived, in full or in
+ * part while the rest can still be paid. Such an invoice cannot be cancelled,
+ * and its payment session must not be replaced: the customer would pay and
+ * the store would not know the session.
  */
 export function isInvoicePaidOrPaying(status: InvoiceStatus): boolean {
   return (
     status === InvoiceStatus.PROCESSING ||
     status === InvoiceStatus.SUSPENDED ||
+    status === InvoiceStatus.PARTIALLY_PAID_WAITING ||
     status === InvoiceStatus.PAID ||
     status === InvoiceStatus.OVERPAID
   )

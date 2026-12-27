@@ -58,6 +58,7 @@ describe("getWebhookActionAndData", () => {
   it.each([
     ["created", PaymentActions.PENDING],
     ["processing", PaymentActions.PENDING],
+    ["partially_paid_waiting", PaymentActions.PENDING],
     ["partially_paid", PaymentActions.FAILED],
     ["expired", PaymentActions.FAILED],
     ["failed", PaymentActions.FAILED],

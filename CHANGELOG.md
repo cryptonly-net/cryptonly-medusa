@@ -2,6 +2,19 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [semantic versioning](https://semver.org/).
 
+## [2.1.0] - 2026-12-19
+
+### Added
+
+- A customer who sent less than the invoice amount pays the rest on the same payment page. While Cryptonly waits for the rest (`partially_paid_waiting`), the payment session stays pending and is not replaced, and the order is placed once, when the invoice is paid in full. Before, an underpaid invoice failed the session and the customer started again with a new invoice for the whole amount.
+- The refusal to replace such a session says the invoice "is partly paid and waits for the rest on its payment page", under the same code `payment_session_already_paid`. Send the customer to `payment_session.data.paymentUrl`.
+- Starting the payment of a session twice uses its invoice again while part of it is paid and the rest is awaited.
+
+### Changed
+
+- `partially_paid` now means the invoice expired with only part of it paid. It still fails the session, and the next attempt gets a new invoice.
+- Built on `@cryptonly/sdk` 2.1.
+
 ## [2.0.0] - 2026-12-18
 
 ### Changed

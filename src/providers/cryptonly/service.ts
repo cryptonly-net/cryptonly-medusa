@@ -3,6 +3,7 @@ import {
   CryptonlyApiError,
   EVENT_INVOICE_STATUS_CHANGED,
   InvoiceStatus,
+  isInvoicePayable,
   verifyWebhook,
   type CreateInvoiceParams,
   type Invoice,
@@ -117,8 +118,9 @@ function textOf(value: unknown, maxLength: number): string | undefined {
  * 1. `initiatePayment` creates a Cryptonly invoice and returns its `paymentUrl`
  * 2. Storefront redirects the customer to the hosted payment page
  * 3. Cryptonly webhook hits Medusa `/hooks/payment/...` → `getWebhookActionAndData`
- *    returns `captured` when the invoice is fully paid or overpaid
- *    (`partially_paid` maps to failed)
+ *    returns `captured` when the invoice is fully paid or overpaid.
+ *    `partially_paid_waiting` stays pending: the customer pays the rest on
+ *    the same payment page. `partially_paid` (nobody did) maps to failed
  * 4. Medusa authorizes the session (`authorizePayment` reads the invoice from
  *    the API), captures the payment and completes the cart
  */
@@ -357,7 +359,8 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
    * Creates the invoice of a payment session. The `reference` is unique in
    * the Cryptonly account, so a second call for the same session finds the
    * first invoice: it is used again while it can still be paid for the same
-   * amount, otherwise a new one is created under a suffixed reference.
+   * amount (also when part of it is paid and the rest is awaited), otherwise
+   * a new one is created under a suffixed reference.
    */
   private async createInvoice(input: {
     sessionId: string
@@ -394,7 +397,7 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
           : undefined
       if (
         existing &&
-        existing.status === InvoiceStatus.CREATED &&
+        isInvoicePayable(existing) &&
         existing.currency === input.currency &&
         sameAmount(existing.amount, input.amount) &&
         existing.metadata?.session_id === input.sessionId
@@ -443,10 +446,19 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
     }
   }
 
-  private alreadyPaidError(invoiceId: string): MedusaError {
+  /**
+   * The refusal to replace a session. A partly paid invoice has its own
+   * message, so a storefront can send the customer back to `paymentUrl` to
+   * pay the rest instead of waiting for an order.
+   */
+  private alreadyPaidError(invoiceId: string, invoice?: Invoice): MedusaError {
+    const state =
+      invoice?.status === InvoiceStatus.PARTIALLY_PAID_WAITING
+        ? "is partly paid and waits for the rest on its payment page"
+        : "is being paid or is paid"
     return new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
-      `Cryptonly invoice ${invoiceId} is being paid or is paid, so its payment session can't be replaced.`,
+      `Cryptonly invoice ${invoiceId} ${state}, so its payment session can't be replaced.`,
       SESSION_ALREADY_PAID_CODE
     )
   }
@@ -584,7 +596,7 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
       throw this.apiFailure("cancel the invoice", error)
     }
     if (outcome.paying) {
-      throw this.alreadyPaidError(data.invoiceId)
+      throw this.alreadyPaidError(data.invoiceId, outcome.invoice)
     }
     return {
       data: outcome.invoice
@@ -646,7 +658,7 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
         throw this.apiFailure("cancel the invoice", error)
       }
       if (outcome.paying) {
-        throw this.alreadyPaidError(stored.invoiceId)
+        throw this.alreadyPaidError(stored.invoiceId, outcome.invoice)
       }
     }
 
@@ -733,7 +745,8 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
       case InvoiceStatus.PARTIALLY_PAID:
         return { action: PaymentActions.FAILED, data }
       default:
-        // created / processing — acknowledge but do not complete payment yet
+        // created / processing / partially_paid_waiting — acknowledge but do
+        // not complete the payment yet
         this.logger_.info(
           `[cryptonly] webhook status=${invoice.status} for session ${sessionId}: pending.`
         )
