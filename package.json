@@ -1,6 +1,6 @@
 {
   "name": "@cryptonly/medusa-plugin-cryptonly",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Official Cryptonly payment provider for Medusa v2: accept crypto payments through a hosted payment page.",
   "author": "Cryptonly",
   "license": "MIT",
@@ -11,7 +11,7 @@
   "bugs": {
     "url": "https://github.com/cryptonly-net/cryptonly-medusa/issues"
   },
-  "homepage": "https://cryptonly.net",
+  "homepage": "https://cryptonly.net/integrations/medusa/",
   "keywords": [
     "medusa-plugin",
     "medusa-plugin-integration",

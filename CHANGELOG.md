@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [semantic versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-29
+
+### Changed
+
+- The homepage link on npm opens the plugin's page on cryptonly.net. The plugin itself works as before.
+
 ## [2.1.0] - 2026-12-19
 
 ### Added

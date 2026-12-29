@@ -12,7 +12,7 @@ describe("validateOptions", () => {
       validate({
         webhookSigningKey: [SIGNING_KEY, OTHER_KEY],
         sandbox: false,
-        apiBaseUrl: "http://localhost:8000/tenant-api-key",
+        apiBaseUrl: "http://localhost:8000/merchant-api",
         backendUrl: undefined,
         webhookUrl: "https://hooks.shop.example/hooks/payment/cryptonly_main",
         storefrontUrl: ["https://shop.example", "https://shop.example.de"],

@@ -100,8 +100,8 @@ describe("initiatePayment", () => {
     [{ sandbox: false }, "https://api-merchant.cryptonly.net/v2/invoices"],
     [{ sandbox: undefined }, "https://api-merchant.cryptonly.net/v2/invoices"],
     [
-      { apiBaseUrl: "http://localhost:8000/tenant-api-key/" },
-      "http://localhost:8000/tenant-api-key/v2/invoices",
+      { apiBaseUrl: "http://localhost:8000/merchant-api/" },
+      "http://localhost:8000/merchant-api/v2/invoices",
     ],
   ])("calls the host of %j", async (options, url) => {
     const { last } = stubFetch({ data: makeInvoice() })
@@ -337,7 +337,7 @@ describe("initiatePayment", () => {
 
     it.each([
       [401, "auth.invalidApiKey"],
-      [403, "tenant.fullAccessRequired"],
+      [403, "merchant.fullAccessRequired"],
       [403, "auth.missingScope"],
     ])("reports %i %s as a fault of the setup", async (status, code) => {
       const { requests } = stubFetch(apiError(status, code))
