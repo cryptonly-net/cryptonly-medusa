@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [semantic versioning](https://semver.org/).
 
+## [2.1.2] - 2026-12-30
+
+### Changed
+
+- No code changes. Published again from a new repository, because npm could not find the source commit of 2.1.1.
+
 ## [2.1.1] - 2026-12-29
 
 ### Changed
