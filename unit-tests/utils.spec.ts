@@ -157,7 +157,7 @@ describe("invoice status", () => {
     ["partially_paid", "error"],
     ["expired", "error"],
     ["failed", "error"],
-    ["suspended", "error"],
+    ["suspended", "pending"],
     ["cancelled", "canceled"],
     ["something_new", "pending"],
   ])("%s → session %s", (status, expected) => {

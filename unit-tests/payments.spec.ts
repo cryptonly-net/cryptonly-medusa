@@ -386,7 +386,7 @@ describe.each([
     ["partially_paid", "error"],
     ["expired", "error"],
     ["failed", "error"],
-    ["suspended", "error"],
+    ["suspended", "pending"],
     ["cancelled", "canceled"],
   ] as const)("an invoice that is %s gives %s", async (status, expected) => {
     const invoice = makeInvoice({ status, paid: "49.90", due: "0.00" })

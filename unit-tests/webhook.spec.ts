@@ -62,7 +62,7 @@ describe("getWebhookActionAndData", () => {
     ["partially_paid", PaymentActions.FAILED],
     ["expired", PaymentActions.FAILED],
     ["failed", PaymentActions.FAILED],
-    ["suspended", PaymentActions.FAILED],
+    ["suspended", PaymentActions.PENDING],
     ["cancelled", PaymentActions.CANCELED],
   ] as const)("an invoice that is %s gives %s", async (status, action) => {
     const body = makeEventBody(makeInvoice({ status }))

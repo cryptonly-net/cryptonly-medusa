@@ -741,11 +741,10 @@ class CryptonlyProviderService extends AbstractPaymentProvider<CryptonlyPaymentO
         return { action: PaymentActions.CANCELED, data }
       case InvoiceStatus.FAILED:
       case InvoiceStatus.EXPIRED:
-      case InvoiceStatus.SUSPENDED:
       case InvoiceStatus.PARTIALLY_PAID:
         return { action: PaymentActions.FAILED, data }
       default:
-        // created / processing / partially_paid_waiting — acknowledge but do
+        // created / processing / suspended / partially_paid_waiting — acknowledge but do
         // not complete the payment yet
         this.logger_.info(
           `[cryptonly] webhook status=${invoice.status} for session ${sessionId}: pending.`

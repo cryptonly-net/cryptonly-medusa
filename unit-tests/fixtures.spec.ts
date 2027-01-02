@@ -121,11 +121,11 @@ describe("webhooks as Cryptonly sends them", () => {
       const result = await handle(
         variant((invoice) => {
           invoice.status = "suspended"
-          invoice.statusReason = "compliance_review"
+          invoice.statusReason = "complianceReview"
           invoice.paidAt = null
         })
       )
-      expect(result.action).toBe(PaymentActions.FAILED)
+      expect(result.action).toBe(PaymentActions.PENDING)
     })
 
     it("an underpayment inside the tolerance arrives as paid and is captured in full", async () => {

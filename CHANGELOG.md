@@ -2,6 +2,12 @@
 
 All notable changes to this package are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [semantic versioning](https://semver.org/).
 
+## [2.1.3] - 2027-01-02
+
+### Changed
+
+- An invoice held for a compliance review (`suspended`) leaves the payment session pending instead of failed. The review ends with `paid` or `failed`.
+
 ## [2.1.2] - 2026-12-30
 
 ### Changed

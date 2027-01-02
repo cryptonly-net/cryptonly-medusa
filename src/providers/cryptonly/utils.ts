@@ -195,10 +195,11 @@ export function mapInvoiceToSessionStatus(
       return "canceled"
     case InvoiceStatus.FAILED:
     case InvoiceStatus.EXPIRED:
-    case InvoiceStatus.SUSPENDED:
     case InvoiceStatus.PARTIALLY_PAID:
       return "error"
     case InvoiceStatus.PROCESSING:
+    // Held for a compliance review: it ends paid or failed.
+    case InvoiceStatus.SUSPENDED:
     case InvoiceStatus.CREATED:
     // Part arrived and the customer can still pay the rest on the same page.
     case InvoiceStatus.PARTIALLY_PAID_WAITING:
